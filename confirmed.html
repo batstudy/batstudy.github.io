@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
   <title>BAT · تأكيد الحساب</title>
   <style>
     :root { color-scheme: light dark; }
@@ -29,8 +30,15 @@
     h1 { font-size: 24px; margin: 0 0 10px; }
     p { margin: 0 0 8px; line-height: 1.8; color: #CFCBE0; }
     .hint { font-size: 13px; color: #9D98B3; margin-top: 18px; }
+    .open {
+      display: none; margin: 18px auto 4px; background: #6E56CF; color: #fff; text-decoration: none;
+      font-weight: bold; padding: 14px 30px; border-radius: 999px; font-size: 16px; width: fit-content;
+    }
     .bad, .ok { display: none; }
     body.is-ok .ok, body.is-bad .bad { display: block; }
+    body.has-code .open { display: block; }
+    body.has-code .manual { display: none; }
+    body:not(.has-code) .auto { display: none; }
   </style>
 </head>
 <body class="is-ok">
@@ -41,8 +49,11 @@
       <div class="badge">✓</div>
       <h1>تم تأكيد حسابك!</h1>
       <p>أهلًا بك في BAT. حسابك جاهز الآن.</p>
-      <p><strong>ارجع إلى التطبيق</strong> وسجّل الدخول ببريدك وكلمة المرور.</p>
-      <p class="hint">يمكنك إغلاق هذه الصفحة.</p>
+      <p class="auto">نفتح لك التطبيق وتدخل مباشرة، بلا بريد ولا كلمة مرور.</p>
+      <a class="open" id="open" href="#">افتح التطبيق</a>
+      <p class="auto hint">لم يُفتح؟ اضغط الزر. وإن فتحت الرسالة من جهاز آخر، ارجع للتطبيق وسجّل الدخول ببريدك وكلمة المرور.</p>
+      <p class="manual"><strong>ارجع إلى التطبيق</strong> وسجّل الدخول ببريدك وكلمة المرور.</p>
+      <p class="manual hint">يمكنك إغلاق هذه الصفحة.</p>
     </section>
 
     <section class="bad">
@@ -55,12 +66,26 @@
   <script>
     // Supabase يضيف الخطأ للرابط عند فشل التأكيد (رابط منتهٍ أو مستخدم).
     var info = new URLSearchParams(location.hash.slice(1) + '&' + location.search.slice(1));
-    if (info.get('error') || info.get('error_code')) {
-      document.body.className = 'is-bad';
-    }
     // لا نُبقي أي رموز في شريط العنوان.
     if (location.hash || location.search) {
       history.replaceState(null, '', location.pathname);
+    }
+    if (info.get('error') || info.get('error_code')) {
+      document.body.className = 'is-bad';
+    } else {
+      // كود الدخول لمرة واحدة: يُسلَّم للتطبيق على نفس الجوال فيدخل مباشرة.
+      // لا يعمل إلا مع التطبيق الذي أنشأ الحساب (يحمل مفتاحه السري)، فلا خطر
+      // لو رآه أحد آخر.
+      var code = info.get('code');
+      if (code && /^[A-Za-z0-9-]+$/.test(code)) {
+        var path = 'login-callback?code=' + encodeURIComponent(code);
+        var app = /Android/i.test(navigator.userAgent)
+          ? 'intent://' + path + '#Intent;scheme=io.supabase.sahalat;end'
+          : 'io.supabase.sahalat://' + path;
+        document.body.className = 'is-ok has-code';
+        document.getElementById('open').href = app;
+        setTimeout(function () { location.href = app; }, 400);
+      }
     }
   </script>
 </body>
